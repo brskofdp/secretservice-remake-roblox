@@ -7,7 +7,7 @@
 ]]
 
 -- // Load the library
-local Library = loadstring(game:HttpGet("PUT_YOUR_RAW_GITHUB_URL_HERE", true))()
+local Library = loadstring(game:HttpGet("https://raw.githubusercontent.com/brskofdp/secretservice-remake-roblox/refs/heads/main/Source.lua", true))()
 -- If you're testing locally instead, replace the line above with:
 -- local Library = require(path.to.Source)
 
