@@ -3412,7 +3412,7 @@ local UserInterface = (function() -- src/Lua/Interface/Interface.Lua
         LoadBtn.MouseButton1Click:Connect(function()
             LoaderGui:Destroy()
             LoaderOptions.Callback()
-        end)
+        end) 
         
         ExitBtn.MouseButton1Click:Connect(function()
             LoaderGui:Destroy()
