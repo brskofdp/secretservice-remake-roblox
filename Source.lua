@@ -25,7 +25,7 @@ end
 
 -- make services global. self-explanatory.
 getgenv().playerService = game:GetService("Players")
-getgenv().coreguiService = game:GetService("CoreGui")
+getgenv().coreguiService = gethui and gethui() or game:GetService("CoreGui")
 getgenv().tweenService = game:GetService("TweenService")
 getgenv().inputService = game:GetService("UserInputService")
 getgenv().rsService = game:GetService("RunService")
