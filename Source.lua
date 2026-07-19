@@ -1,50 +1,170 @@
---[[
+--[[ 
     @title
-        Simple UI Library
+        fatality.universal (lua)
+    
+    @author
+        59d4
 
     @description
-        A lightweight, tab/section-based UI library for Roblox scripts.
-        Extracted and cleaned up as a standalone, reusable component with
-        all script-specific features stripped out.
-
-    @usage
-        local Library = loadstring(game:HttpGet("RAW_GITHUB_URL_HERE"))()
-        local Window  = Library:Create({ title = "My Script" })
-        -- see Example.lua for a full walkthrough
+        Beware of 🍝 code.
 ]]
 
-local Library = (function()
-    -- // Services
-    local Players       = game:GetService("Players")
-    local CoreGui        = game:GetService("CoreGui")
-    local TweenService  = game:GetService("TweenService")
-    local UserInputService = game:GetService("UserInputService")
-    local TextService   = game:GetService("TextService")
-    local HttpService    = game:GetService("HttpService")
+local SYC = {
+    Modules = {
+        UI = {}
+    }
+}
 
-    local LocalPlayer = Players.LocalPlayer
+-- check if there is no global variable SYC, and if there is none, it will set it to the table above.
+-- erm its basically prefetch ifykyk
+if not getgenv().SYC then
+    getgenv().SYC = SYC
+end
 
-    -- // Localized globals (perf + convenience)
-    local Vector2New   = Vector2.new
-    local UDim2New     = UDim2.new
-    local Color3FromRGB = Color3.fromRGB
-    local InstanceNew   = Instance.new
-    local TaskWait      = task.wait
 
-    -- rename these back to the identifiers the extracted component code expects
-    local playerService  = Players
-    local coreguiService  = CoreGui
-    local tweenService   = TweenService
-    local inputService   = UserInputService
-    local textService    = TextService
-    local httpService     = HttpService
 
-    -- // Helper: measure rendered text size (used by tabs, sliders, watermark, etc.)
-    local function GetTextBoundary(Text, Font, Size, Resolution)
-        local Bounds = textService:GetTextSize(Text, Size, Font, Resolution or Vector2New(1920, 1080))
-        return Bounds.X, Bounds.Y
+-- make services global. self-explanatory.
+getgenv().playerService = game:GetService("Players")
+getgenv().coreguiService = game:GetService("CoreGui")
+getgenv().tweenService = game:GetService("TweenService")
+getgenv().inputService = game:GetService("UserInputService")
+getgenv().rsService = game:GetService("RunService")
+getgenv().replicatedStorage = game:GetService("ReplicatedStorage")
+getgenv().textService = game:GetService("TextService")
+getgenv().httpService = game:GetService("HttpService")
+getgenv().userSettings = UserSettings()
+getgenv().userGameSettings = userSettings:GetService("UserGameSettings")
+getgenv().inputManager = game:GetService("VirtualInputManager")
+
+local LocalPlayer = playerService.LocalPlayer
+local Mouse = LocalPlayer:GetMouse()
+
+-- localization of lua libraries. this reduces the need to repeatedly look up these global libraries.
+-- what the actual fuck weda.
+local MathHuge, MathAbs, MathAcos, MathAsin, MathAtan, MathAtan2, MathCeil, MathCos, MathCosh, MathDeg, MathExp, MathFloor, MathFmod, MathFrexp, MathLdexp, MathLog, MathLog10, MathMax, MathMin, MathModf, MathPi, MathPow, MathRad, MathRandom, MathRandomseed, MathSin, MathSinh, MathSqrt, MathTan, MathTanh = math.huge, math.abs, math.acos, math.asin, math.atan, math.atan2, math.ceil, math.cos, math.cosh, math.deg, math.exp, math.floor, math.fmod, math.frexp, math.ldexp, math.log, math.log10, math.max, math.min, math.modf, math.pi, math.pow, math.rad, math.random, math.randomseed, math.sin, math.sinh, math.sqrt, math.tan, math.tanh
+local TableConcat, TableInsert, TablePack, TableRemove, TableSort, TableUnpack, TableClear, TableFind = table.concat, table.insert, table.pack, table.remove, table.sort, table.unpack, table.clear, table.find
+local Vector2New, Vector2Zero, Vector2New = Vector2.new, Vector2.zero, Vector2.new
+local Vector3New, Vector3Zero, Vector3One, Vector3FromNormalId, Vector3FromAxis = Vector3.new, Vector3.zero, Vector3.one, Vector3.FromNormalId, Vector3.FromAxis
+local UDim2New = UDim2.new
+local CFrameNew, CFrameAngles, CFrameFromAxisAngle, CFrameFromEulerAnglesXYZ, CFrameFromMatrix, CFrameFromOrientation, CFrameFromQuaternion = CFrame.new, CFrame.Angles, CFrame.fromAxisAngle, CFrame.fromEulerAnglesXYZ, CFrame.fromMatrix, CFrame.fromOrientation, CFrame.fromQuaternion
+local Color3New, Color3FromRGB, Color3FromHSV = Color3.new, Color3.fromRGB, Color3.fromHSV
+local InstanceNew = Instance.new
+local TaskDelay, TaskSpawn, TaskWait = task.delay, task.spawn, task.wait
+local RaycastParamsNew = RaycastParams.new
+local DrawingNew = Drawing.new
+
+-- importing of files, this is bundled with a bundler.
+local ModuleHandler = (function() -- src/Lua/Modules/ModuleHandler.lua
+    -- similar to lua require, but it is for a certain table. Such as SYC.Modules
+    
+    local ModuleHandler = {}
+    
+    function ModuleHandler:include(ModuleName)
+        if not SYC then return end
+        if not SYC.Modules then return end
+    
+        if not type(ModuleName) == "string" then return end
+    
+        local Modules = SYC.Modules
+        return Modules[ModuleName]
     end
+    
+    getgenv().include = function (modname) return ModuleHandler:include(modname) end 
+    return ModuleHandler
+end)()
 
+do -- src/Lua/Modules/Base/
+    do -- src/Lua/Modules/Base/Connection.lua
+        function SYC.Modules.Connect(onething, secondthing)
+            local connection = onething:Connect(secondthing)
+            return connection
+        end
+    end
+    do -- src/Lua/Modules/Base/Draw.lua
+        local DrawingClass = {}
+        DrawingClass.__index = DrawingClass
+        DrawingClass.Objects = {}
+        
+        local DrawingMeta = {}
+        
+        DrawingMeta.__call = function (self, Arguments)
+            if Arguments then
+                local newObject = Drawing.new(Arguments[1])
+                
+                for property, value in next, Arguments[2] do
+                    newObject[property] = value
+                end
+        
+                table.insert(self.Objects, newObject)
+                return newObject
+            end
+        end
+        
+        setmetatable(DrawingClass, DrawingMeta)
+        
+        SYC.Modules.DrawingClass = DrawingClass
+    end
+    do -- src/Lua/Modules/Base/Lerp.lua
+        function SYC.Modules.lerp(a, b, t)
+            return a + (b - a) * t
+        end
+    end
+    do -- src/Lua/Modules/Base/Loops.lua
+        local Loops = {Heartbeat = {}, RenderStepped = {}}
+        function Loops:AddToHeartbeat(Name, Function)
+            if Loops["Heartbeat"][Name] == nil then
+                Loops["Heartbeat"][Name] = rsService.Heartbeat:Connect(Function)
+            end
+        end
+        function Loops:RemoveFromHeartbeat(Name)
+            if Loops["Heartbeat"][Name] then
+                Loops["Heartbeat"][Name]:Disconnect()
+                Loops["Heartbeat"][Name] = nil
+            end
+        end
+        function Loops:AddToRenderStepped(Name, Function)
+            if Loops["RenderStepped"][Name] == nil then
+                Loops["RenderStepped"][Name] = rsService.RenderStepped:Connect(Function)
+            end
+        end
+        function Loops:RemoveFromRenderStepped(Name)
+            if Loops["RenderStepped"][Name] then
+                Loops["RenderStepped"][Name]:Disconnect()
+                Loops["RenderStepped"][Name] = nil
+            end
+        end
+        
+        SYC.Modules.Loops = Loops
+    end
+    do -- src/Lua/Modules/Base/PerlinNoise.lua
+        -- useful shit for legit ig
+        function SYC.Modules.PerlinNoise(offset, speed, time)
+            local value = math.noise(time * speed + offset)
+            return math.clamp(value, -0.5, 0.5)
+        end
+    end
+    do -- src/Lua/Modules/Base/UI - Rich to Plain.lua
+        -- @https://devforum.roblox.com/t/how-to-ensure-a-plain-text-string-when-using-rich-text-field/1640202
+        function SYC.Modules.UI.RichTextToNormalText(str)
+            local output_string = str
+            while true do 
+                if not output_string:find("<") and not output_string:find(">") then break end -- If not found  any <...>
+                if (output_string:find("<") and not output_string:find(">")) or (output_string:find(">") and not output_string:find("<")) then return error("Invalid RichText") end -- if found only "<..." or "...>"
+                output_string = output_string:gsub(output_string:sub(output_string:find("<"),output_string:find(">")),"",1) -- Removing this "<...>"
+                TaskWait()
+            end
+            return output_string
+        end
+    end
+    do -- src/Lua/Modules/Base/UI -GetTextBoundary.lua
+        function SYC.Modules.UI:GetTextBoundary(Text, Font, Size, Resolution)
+            local Bounds = textService:GetTextSize(Text, Size, Font, Resolution or Vector2New(1920, 1080))
+            return Bounds.X, Bounds.Y
+        end
+    end
+end
+
+local UserInterface = (function() -- src/Lua/Interface/Interface.Lua
     local UserInterface = {
         Instances = {},
         Popup = nil,
@@ -52,15 +172,19 @@ local Library = (function()
         KeybindList = nil,
     
         Flags = {},
-        ConfigFlags = {}
+        ConfigFlags = {},
+        MenuKeybind = Enum.KeyCode.RightControl
     }
-    local theme = {
+    getgenv().uishit = UserInterface
+    
+    getgenv().theme = {
         accent = Color3FromRGB(168, 157, 159)
     }
-
-    local theme_event = Instance.new('BindableEvent')
-
-    local UI = UserInterface.Instances
+    
+    getgenv().theme_event = Instance.new('BindableEvent')
+    
+    getgenv().UI = UserInterface.Instances
+    local UIModule = include "UI"
     
     local dragging, dragInput, dragStart, startPos, dragObject
     
@@ -131,11 +255,11 @@ local Library = (function()
     function UserInterface:Create(OptionsLaughtOutLouds)
         local Configuration = {
             Tabs = {},
-            Title = OptionsLaughtOutLouds.title or "UI Library"
+            Title = OptionsLaughtOutLouds.title or 'syndicate<font color="rgb(129, 127, 127)">.club</font>'
         }
     
         local Texts = {
-            "made with Library",
+            "59d4",
         }
     
         local function ChangeText(Object, NewText) -- this is for the thing in the top-right in the ui what
@@ -146,8 +270,9 @@ local Library = (function()
             tweenService:Create(Object, TweenInfo.new(0.2), {TextTransparency = 0}):Play()
         end
         
+        if coreguiService:FindFirstChild([[syndicate.club]]) then coreguiService:FindFirstChild([[syndicate.club]]):Destroy() end
         UI["1"] = InstanceNew("ScreenGui", coreguiService)
-        UI["1"]["Name"] = [[UI Library]]
+        UI["1"]["Name"] = Configuration.Title
         UI["1"]["ZIndexBehavior"] = Enum.ZIndexBehavior.Global
     
         UI["2"] = InstanceNew("Frame", UI["1"])
@@ -186,7 +311,8 @@ local Library = (function()
         UI["6"] = InstanceNew("Frame", UI["2"])
         UI["6"]["BackgroundColor3"] = Color3FromRGB(255, 255, 255)
         UI["6"]["Size"] = UDim2New(0, 1, 0, 16)
-        UI["6"]["Position"] = UDim2New(0, 98, 0, 14)
+        local titleSizeX = UIModule:GetTextBoundary(Configuration.Title, Enum.Font.SourceSans, 16)
+        UI["6"]["Position"] = UDim2New(0, 15 + titleSizeX + 15, 0, 14)
         UI["6"]["BorderColor3"] = Color3FromRGB(0, 0, 0)
         UI["6"]["Name"] = [[BackgroundAccent]]
     
@@ -194,7 +320,7 @@ local Library = (function()
         UI["7"]["BorderSizePixel"] = 0
         UI["7"]["BackgroundColor3"] = Color3FromRGB(255, 255, 255)
         UI["7"]["Size"] = UDim2New(0, 456, 0, 16)
-        UI["7"]["Position"] = UDim2New(0, 105, 0, 14)
+        UI["7"]["Position"] = UDim2New(0, 15 + titleSizeX + 22, 0, 14)
         UI["7"]["BorderColor3"] = Color3FromRGB(0, 0, 0)
         UI["7"]["Name"] = [[TabsList]]
         UI["7"]["BackgroundTransparency"] = 1
@@ -218,7 +344,7 @@ local Library = (function()
         UI["a"]["BackgroundTransparency"] = 1
         UI["a"]["Size"] = UDim2New(0, 452, 0, 19)
         UI["a"]["BorderColor3"] = Color3FromRGB(0, 0, 0)
-        UI["a"]["Text"] = [[powered by your name here]]
+        UI["a"]["Text"] = [[powered by astro.space]]
         UI["a"]["Name"] = [[CreditTitle]]
         UI["a"]["Position"] = UDim2New(0, 96, 0, 428)
     
@@ -307,7 +433,7 @@ local Library = (function()
     
             local TabConfiguration = { Sections = {} }
     
-            local X = GetTextBoundary(Tab_Name, Enum.Font.SourceSans, 16)
+            local X = UIModule:GetTextBoundary(Tab_Name, Enum.Font.SourceSans, 16)
             UI["8"] = InstanceNew("TextButton", UI["7"])
             UI["8"]["TextStrokeTransparency"] = 0
             UI["8"]["BorderSizePixel"] = 0
@@ -498,6 +624,543 @@ local Library = (function()
                 end
     
                 do -- src/Lua/Interface/Components/
+                    do -- src/Lua/Interface/Components/BoneSelector.lua
+                        function Options:BoneSelector(Configuration)
+                            local BoneSelectorOptions = {
+                                Type = Configuration.type or "R15",
+                                Callback = Configuration.callback or function() end,
+                                Default = Configuration.default or nil,
+                                Flag = UserInterface:GetNextFlag(),
+                                Multi = Configuration.multi or false
+                            }
+                        
+                            local BoneSelector = {
+                                FValues = {},
+                                FValue = BoneSelectorOptions.Multi and {} or "",
+                            }
+                        
+                            local BoneSelectorHolder = InstanceNew("Frame")
+                            local BSHStroke = InstanceNew("UIStroke")
+                            local BSHCorner = InstanceNew("UICorner")
+                            local R15 = InstanceNew("Frame")
+                            local Head = Instance.new("TextButton")
+                            local HumanoidRootPart = Instance.new("TextButton")
+                            local LeftHand = Instance.new("TextButton")
+                            local LeftLowerArm = Instance.new("TextButton")
+                            local LowerTorso = Instance.new("TextButton")
+                            local LeftUpperArm = Instance.new("TextButton")
+                            local RightHand = Instance.new("TextButton")
+                            local RightUpperArm = Instance.new("TextButton")
+                            local RightLowerArm = Instance.new("TextButton")
+                            local UpperTorso = Instance.new("TextButton")
+                            local LeftUpperLeg = Instance.new("TextButton")
+                            local LeftLowerLeg = Instance.new("TextButton")
+                            local LeftFoot = Instance.new("TextButton")
+                            local RightFoot = Instance.new("TextButton")
+                            local RightUpperLeg = Instance.new("TextButton")
+                            local RightLowerLeg = Instance.new("TextButton")
+                            local R6 = InstanceNew("Frame")
+                            local Head_2 = InstanceNew("TextButton")
+                            local LeftArm_2 = InstanceNew("TextButton")
+                            local RightArm_2 = InstanceNew("TextButton")
+                            local RightLeg_2 = InstanceNew("TextButton")
+                            local LeftLeg_2 = InstanceNew("TextButton")
+                            local Torso_3 = InstanceNew("TextButton")
+                            local HumanoidRootPart_2 = InstanceNew("TextButton")
+                            
+                            BoneSelectorHolder.Name = "BoneSelectorHolder"
+                            BoneSelectorHolder.Parent = SectionColumnComponents
+                            BoneSelectorHolder.Size = UDim2.new(1, 0, 0, 316)
+                            BoneSelectorHolder.BorderColor3 = Color3.fromRGB(0, 0, 0)
+                            BoneSelectorHolder.Position = UDim2.new(0, 0, -1.17375305e-06, 0)
+                            BoneSelectorHolder.BorderSizePixel = 0
+                            BoneSelectorHolder.BackgroundColor3 = Color3.fromRGB(16, 16, 16)
+                            
+                            BSHStroke.Name = "BSHStroke"
+                            BSHStroke.Parent = BoneSelectorHolder
+                            BSHStroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+                            BSHStroke.Color = Color3.fromRGB(36, 36, 36)
+                            
+                            BSHCorner.Name = "BSHCorner"
+                            BSHCorner.Parent = BoneSelectorHolder
+                            
+                            R15.Name = "R15"
+                            R15.Parent = BoneSelectorHolder
+                            R15.Size = UDim2.new(0, 217, 0, 308)
+                            R15.Visible = true
+                            R15.BorderColor3 = Color3.fromRGB(0, 0, 0)
+                            R15.BackgroundTransparency = 1
+                            R15.Position = UDim2.new(0.0262008738, 0, 0.0187500007, 0)
+                            R15.BorderSizePixel = 0
+                            R15.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
+                            
+                            Head.Name = "Head"
+                            Head.Parent = R15
+                            Head.Size = UDim2.new(0, 60, 0, 68)
+                            Head.BorderColor3 = Color3.fromRGB(36, 36, 36)
+                            Head.Position = UDim2.new(0.358999997, 0, 0.0579999983, 0)
+                            Head.BorderSizePixel = 2
+                            Head.BackgroundColor3 = Color3.fromRGB(27, 27, 27)
+                            Head.TextColor3 = Color3.fromRGB(0, 0, 0)
+                            Head.Text = ""
+                            Head.TextSize = 14
+                            Head.FontFace = Font.new("rbxasset://fonts/families/SourceSansPro.json", Enum.FontWeight.Regular, Enum.FontStyle.Normal)
+                        
+                            HumanoidRootPart.Name = "HumanoidRootPart"
+                            HumanoidRootPart.Parent = R15
+                            HumanoidRootPart.ZIndex = 2
+                            HumanoidRootPart.Size = UDim2.new(0, 22, 0, 25)
+                            HumanoidRootPart.BorderColor3 = Color3.fromRGB(36, 36, 36)
+                            HumanoidRootPart.Position = UDim2.new(0.446557671, 0, 0.402155876, 0)
+                            HumanoidRootPart.BorderSizePixel = 2
+                            HumanoidRootPart.BackgroundColor3 = Color3.fromRGB(27, 27, 27)
+                            HumanoidRootPart.TextColor3 = Color3.fromRGB(0, 0, 0)
+                            HumanoidRootPart.Text = ""
+                            HumanoidRootPart.TextSize = 14
+                            HumanoidRootPart.FontFace = Font.new("rbxasset://fonts/families/SourceSansPro.json", Enum.FontWeight.Regular, Enum.FontStyle.Normal)
+                        
+                            LeftHand.Name = "LeftHand"
+                            LeftHand.Parent = R15
+                            LeftHand.Size = UDim2.new(0, 53, 0, 20)
+                            LeftHand.BorderColor3 = Color3.fromRGB(36, 36, 36)
+                            LeftHand.Position = UDim2.new(0.0778940767, 0, 0.548259795, 0)
+                            LeftHand.BorderSizePixel = 2
+                            LeftHand.BackgroundColor3 = Color3.fromRGB(27, 27, 27)
+                            LeftHand.TextColor3 = Color3.fromRGB(0, 0, 0)
+                            LeftHand.Text = ""
+                            LeftHand.TextSize = 14
+                            LeftHand.FontFace = Font.new("rbxasset://fonts/families/SourceSansPro.json", Enum.FontWeight.Regular, Enum.FontStyle.Normal)
+                        
+                            LeftLowerArm.Name = "LeftLowerArm"
+                            LeftLowerArm.Parent = R15
+                            LeftLowerArm.Size = UDim2.new(0, 53, 0, 44)
+                            LeftLowerArm.BorderColor3 = Color3.fromRGB(36, 36, 36)
+                            LeftLowerArm.Position = UDim2.new(0.0778940767, 0, 0.405238956, 0)
+                            LeftLowerArm.BorderSizePixel = 2
+                            LeftLowerArm.BackgroundColor3 = Color3.fromRGB(27, 27, 27)
+                            LeftLowerArm.TextColor3 = Color3.fromRGB(0, 0, 0)
+                            LeftLowerArm.Text = ""
+                            LeftLowerArm.TextSize = 14
+                            LeftLowerArm.FontFace = Font.new("rbxasset://fonts/families/SourceSansPro.json", Enum.FontWeight.Regular, Enum.FontStyle.Normal)
+                        
+                            LowerTorso.Name = "LowerTorso"
+                            LowerTorso.Parent = R15
+                            LowerTorso.Size = UDim2.new(0, 76, 0, 20)
+                            LowerTorso.BorderColor3 = Color3.fromRGB(36, 36, 36)
+                            LowerTorso.Position = UDim2.new(0.32213372, 0, 0.54809612, 0)
+                            LowerTorso.BorderSizePixel = 2
+                            LowerTorso.BackgroundColor3 = Color3.fromRGB(27, 27, 27)
+                            LowerTorso.TextColor3 = Color3.fromRGB(0, 0, 0)
+                            LowerTorso.Text = ""
+                            LowerTorso.TextSize = 14
+                            LowerTorso.FontFace = Font.new("rbxasset://fonts/families/SourceSansPro.json", Enum.FontWeight.Regular, Enum.FontStyle.Normal)
+                        
+                            LeftUpperArm.Name = "LeftUpperArm"
+                            LeftUpperArm.Parent = R15
+                            LeftUpperArm.Size = UDim2.new(0, 53, 0, 38)
+                            LeftUpperArm.BorderColor3 = Color3.fromRGB(36, 36, 36)
+                            LeftUpperArm.Position = UDim2.new(0.0778940767, 0, 0.278615594, 0)
+                            LeftUpperArm.BorderSizePixel = 2
+                            LeftUpperArm.BackgroundColor3 = Color3.fromRGB(27, 27, 27)
+                            LeftUpperArm.TextColor3 = Color3.fromRGB(0, 0, 0)
+                            LeftUpperArm.Text = ""
+                            LeftUpperArm.TextSize = 14
+                            LeftUpperArm.FontFace = Font.new("rbxasset://fonts/families/SourceSansPro.json", Enum.FontWeight.Regular, Enum.FontStyle.Normal)
+                        
+                            RightHand.Name = "RightHand"
+                            RightHand.Parent = R15
+                            RightHand.Size = UDim2.new(0, 49, 0, 19)
+                            RightHand.BorderColor3 = Color3.fromRGB(36, 36, 36)
+                            RightHand.Position = UDim2.new(0.672364116, 0, 0.548259795, 0)
+                            RightHand.BorderSizePixel = 2
+                            RightHand.BackgroundColor3 = Color3.fromRGB(27, 27, 27)
+                            RightHand.TextColor3 = Color3.fromRGB(0, 0, 0)
+                            RightHand.Text = ""
+                            RightHand.TextSize = 14
+                            RightHand.FontFace = Font.new("rbxasset://fonts/families/SourceSansPro.json", Enum.FontWeight.Regular, Enum.FontStyle.Normal)
+                        
+                            RightUpperArm.Name = "RightUpperArm"
+                            RightUpperArm.Parent = R15
+                            RightUpperArm.Size = UDim2.new(0, 53, 0, 38)
+                            RightUpperArm.BorderColor3 = Color3.fromRGB(36, 36, 36)
+                            RightUpperArm.Position = UDim2.new(0.672364116, 0, 0.278615594, 0)
+                            RightUpperArm.BorderSizePixel = 2
+                            RightUpperArm.BackgroundColor3 = Color3.fromRGB(27, 27, 27)
+                            RightUpperArm.TextColor3 = Color3.fromRGB(0, 0, 0)
+                            RightUpperArm.Text = ""
+                            RightUpperArm.TextSize = 14
+                            RightUpperArm.FontFace = Font.new("rbxasset://fonts/families/SourceSansPro.json", Enum.FontWeight.Regular, Enum.FontStyle.Normal)
+                        
+                            RightLowerArm.Name = "RightLowerArm"
+                            RightLowerArm.Parent = R15
+                            RightLowerArm.Size = UDim2.new(0, 53, 0, 44)
+                            RightLowerArm.BorderColor3 = Color3.fromRGB(36, 36, 36)
+                            RightLowerArm.Position = UDim2.new(0.672364116, 0, 0.405238956, 0)
+                            RightLowerArm.BorderSizePixel = 2
+                            RightLowerArm.BackgroundColor3 = Color3.fromRGB(27, 27, 27)
+                            RightLowerArm.TextColor3 = Color3.fromRGB(0, 0, 0)
+                            RightLowerArm.Text = ""
+                            RightLowerArm.TextSize = 14
+                            RightLowerArm.FontFace = Font.new("rbxasset://fonts/families/SourceSansPro.json", Enum.FontWeight.Regular, Enum.FontStyle.Normal)
+                        
+                            UpperTorso.Name = "UpperTorso"
+                            UpperTorso.Parent = R15
+                            UpperTorso.Size = UDim2.new(0, 76, 0, 82)
+                            UpperTorso.BorderColor3 = Color3.fromRGB(36, 36, 36)
+                            UpperTorso.Position = UDim2.new(0.32213372, 0, 0.279000014, 0)
+                            UpperTorso.BorderSizePixel = 2
+                            UpperTorso.BackgroundColor3 = Color3.fromRGB(27, 27, 27)
+                            UpperTorso.TextColor3 = Color3.fromRGB(0, 0, 0)
+                            UpperTorso.Text = ""
+                            UpperTorso.TextSize = 14
+                            UpperTorso.FontFace = Font.new("rbxasset://fonts/families/SourceSansPro.json", Enum.FontWeight.Regular, Enum.FontStyle.Normal)
+                        
+                            LeftUpperLeg.Name = "LeftUpperLeg"
+                            LeftUpperLeg.Parent = R15
+                            LeftUpperLeg.Size = UDim2.new(0, 38, 0, 62)
+                            LeftUpperLeg.BorderColor3 = Color3.fromRGB(36, 36, 36)
+                            LeftUpperLeg.Position = UDim2.new(0.32213372, 0, 0.613031149, 0)
+                            LeftUpperLeg.BorderSizePixel = 2
+                            LeftUpperLeg.BackgroundColor3 = Color3.fromRGB(27, 27, 27)
+                            LeftUpperLeg.TextColor3 = Color3.fromRGB(0, 0, 0)
+                            LeftUpperLeg.Text = ""
+                            LeftUpperLeg.TextSize = 14
+                            LeftUpperLeg.FontFace = Font.new("rbxasset://fonts/families/SourceSansPro.json", Enum.FontWeight.Regular, Enum.FontStyle.Normal)
+                        
+                            LeftLowerLeg.Name = "LeftLowerLeg"
+                            LeftLowerLeg.Parent = R15
+                            LeftLowerLeg.Size = UDim2.new(0, 38, 0, 32)
+                            LeftLowerLeg.BorderColor3 = Color3.fromRGB(36, 36, 36)
+                            LeftLowerLeg.Position = UDim2.new(0.32213372, 0, 0.814329863, 0)
+                            LeftLowerLeg.BorderSizePixel = 2
+                            LeftLowerLeg.BackgroundColor3 = Color3.fromRGB(27, 27, 27)
+                            LeftLowerLeg.TextColor3 = Color3.fromRGB(0, 0, 0)
+                            LeftLowerLeg.Text = ""
+                            LeftLowerLeg.TextSize = 14
+                            LeftLowerLeg.FontFace = Font.new("rbxasset://fonts/families/SourceSansPro.json", Enum.FontWeight.Regular, Enum.FontStyle.Normal)
+                        
+                            LeftFoot.Name = "LeftFoot"
+                            LeftFoot.Parent = R15
+                            LeftFoot.Size = UDim2.new(0, 38, 0, 9)
+                            LeftFoot.BorderColor3 = Color3.fromRGB(36, 36, 36)
+                            LeftFoot.Position = UDim2.new(0.32213372, 0, 0.918225944, 0)
+                            LeftFoot.BorderSizePixel = 2
+                            LeftFoot.BackgroundColor3 = Color3.fromRGB(27, 27, 27)
+                            LeftFoot.TextColor3 = Color3.fromRGB(0, 0, 0)
+                            LeftFoot.Text = ""
+                            LeftFoot.TextSize = 14
+                            LeftFoot.FontFace = Font.new("rbxasset://fonts/families/SourceSansPro.json", Enum.FontWeight.Regular, Enum.FontStyle.Normal)
+                        
+                            RightFoot.Name = "RightFoot"
+                            RightFoot.Parent = R15
+                            RightFoot.Size = UDim2.new(0, 38, 0, 9)
+                            RightFoot.BorderColor3 = Color3.fromRGB(36, 36, 36)
+                            RightFoot.Position = UDim2.new(0.497248918, 0, 0.918225944, 0)
+                            RightFoot.BorderSizePixel = 2
+                            RightFoot.BackgroundColor3 = Color3.fromRGB(27, 27, 27)
+                            RightFoot.TextColor3 = Color3.fromRGB(0, 0, 0)
+                            RightFoot.Text = ""
+                            RightFoot.TextSize = 14
+                            RightFoot.FontFace = Font.new("rbxasset://fonts/families/SourceSansPro.json", Enum.FontWeight.Regular, Enum.FontStyle.Normal)
+                        
+                            RightUpperLeg.Name = "RightUpperLeg"
+                            RightUpperLeg.Parent = R15
+                            RightUpperLeg.Size = UDim2.new(0, 38, 0, 62)
+                            RightUpperLeg.BorderColor3 = Color3.fromRGB(36, 36, 36)
+                            RightUpperLeg.Position = UDim2.new(0.497248918, 0, 0.613031149, 0)
+                            RightUpperLeg.BorderSizePixel = 2
+                            RightUpperLeg.BackgroundColor3 = Color3.fromRGB(27, 27, 27)
+                            RightUpperLeg.TextColor3 = Color3.fromRGB(0, 0, 0)
+                            RightUpperLeg.Text = ""
+                            RightUpperLeg.TextSize = 14
+                            RightUpperLeg.FontFace = Font.new("rbxasset://fonts/families/SourceSansPro.json", Enum.FontWeight.Regular, Enum.FontStyle.Normal)
+                        
+                            RightLowerLeg.Name = "RightLowerLeg"
+                            RightLowerLeg.Parent = R15
+                            RightLowerLeg.Size = UDim2.new(0, 38, 0, 32)
+                            RightLowerLeg.BorderColor3 = Color3.fromRGB(36, 36, 36)
+                            RightLowerLeg.Position = UDim2.new(0.497248918, 0, 0.814329863, 0)
+                            RightLowerLeg.BorderSizePixel = 2
+                            RightLowerLeg.BackgroundColor3 = Color3.fromRGB(27, 27, 27)
+                            RightLowerLeg.TextColor3 = Color3.fromRGB(0, 0, 0)
+                            RightLowerLeg.Text = ""
+                            RightLowerLeg.TextSize = 14
+                            RightLowerLeg.FontFace = Font.new("rbxasset://fonts/families/SourceSansPro.json", Enum.FontWeight.Regular, Enum.FontStyle.Normal)
+                            
+                            R6.Name = "R6"
+                            R6.Parent = BoneSelectorHolder
+                            R6.Size = UDim2.new(0, 217, 0, 308)
+                            R6.Visible = false
+                            R6.BorderColor3 = Color3.fromRGB(0, 0, 0)
+                            R6.BackgroundTransparency = 1
+                            R6.Position = UDim2.new(0.0262008738, 0, 0.0187500007, 0)
+                            R6.BorderSizePixel = 0
+                            R6.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
+                            
+                            Head_2.Name = "Head"
+                            Head_2.Parent = R6
+                            Head_2.Size = UDim2.new(0, 76, 0, 68)
+                            Head_2.BorderColor3 = Color3.fromRGB(36, 36, 36)
+                            Head_2.Position = UDim2.new(0.322580636, 0, 0.058441557, 0)
+                            Head_2.BorderSizePixel = 2
+                            Head_2.BackgroundColor3 = Color3.fromRGB(27, 27, 27)
+                            Head_2.TextColor3 = Color3.fromRGB(0, 0, 0)
+                            Head_2.Text = ""
+                            Head_2.TextSize = 14
+                            Head_2.FontFace = Font.new("rbxasset://fonts/families/SourceSansPro.json", Enum.FontWeight.Regular, Enum.FontStyle.Normal)
+                            
+                            LeftArm_2.Name = "Left Arm"
+                            LeftArm_2.Parent = R6
+                            LeftArm_2.Size = UDim2.new(0, 53, 0, 103)
+                            LeftArm_2.BorderColor3 = Color3.fromRGB(36, 36, 36)
+                            LeftArm_2.Position = UDim2.new(0.0783410147, 0, 0.27922079, 0)
+                            LeftArm_2.BorderSizePixel = 2
+                            LeftArm_2.BackgroundColor3 = Color3.fromRGB(27, 27, 27)
+                            LeftArm_2.TextColor3 = Color3.fromRGB(0, 0, 0)
+                            LeftArm_2.Text = ""
+                            LeftArm_2.TextSize = 14
+                            LeftArm_2.FontFace = Font.new("rbxasset://fonts/families/SourceSansPro.json", Enum.FontWeight.Regular, Enum.FontStyle.Normal)
+                            
+                            RightArm_2.Name = "Right Arm"
+                            RightArm_2.Parent = R6
+                            RightArm_2.Size = UDim2.new(0, 53, 0, 103)
+                            RightArm_2.BorderColor3 = Color3.fromRGB(36, 36, 36)
+                            RightArm_2.Position = UDim2.new(0.672811031, 0, 0.27922079, 0)
+                            RightArm_2.BorderSizePixel = 2
+                            RightArm_2.BackgroundColor3 = Color3.fromRGB(27, 27, 27)
+                            RightArm_2.TextColor3 = Color3.fromRGB(0, 0, 0)
+                            RightArm_2.Text = ""
+                            RightArm_2.TextSize = 14
+                            RightArm_2.FontFace = Font.new("rbxasset://fonts/families/SourceSansPro.json", Enum.FontWeight.Regular, Enum.FontStyle.Normal)
+                            
+                            RightLeg_2.Name = "Right Leg"
+                            RightLeg_2.Parent = R6
+                            RightLeg_2.Size = UDim2.new(0, 38, 0, 103)
+                            RightLeg_2.BorderColor3 = Color3.fromRGB(36, 36, 36)
+                            RightLeg_2.Position = UDim2.new(0.497695863, 0, 0.613636374, 0)
+                            RightLeg_2.BorderSizePixel = 2
+                            RightLeg_2.BackgroundColor3 = Color3.fromRGB(27, 27, 27)
+                            RightLeg_2.TextColor3 = Color3.fromRGB(0, 0, 0)
+                            RightLeg_2.Text = ""
+                            RightLeg_2.TextSize = 14
+                            RightLeg_2.FontFace = Font.new("rbxasset://fonts/families/SourceSansPro.json", Enum.FontWeight.Regular, Enum.FontStyle.Normal)
+                            
+                            LeftLeg_2.Name = "Left Leg"
+                            LeftLeg_2.Parent = R6
+                            LeftLeg_2.Size = UDim2.new(0, 38, 0, 103)
+                            LeftLeg_2.BorderColor3 = Color3.fromRGB(36, 36, 36)
+                            LeftLeg_2.Position = UDim2.new(0.322580636, 0, 0.613636374, 0)
+                            LeftLeg_2.BorderSizePixel = 2
+                            LeftLeg_2.BackgroundColor3 = Color3.fromRGB(27, 27, 27)
+                            LeftLeg_2.TextColor3 = Color3.fromRGB(0, 0, 0)
+                            LeftLeg_2.Text = ""
+                            LeftLeg_2.TextSize = 14
+                            LeftLeg_2.FontFace = Font.new("rbxasset://fonts/families/SourceSansPro.json", Enum.FontWeight.Regular, Enum.FontStyle.Normal)
+                            
+                            Torso_3.Name = "Torso"
+                            Torso_3.Parent = R6
+                            Torso_3.Size = UDim2.new(0, 76, 0, 103)
+                            Torso_3.BorderColor3 = Color3.fromRGB(36, 36, 36)
+                            Torso_3.Position = UDim2.new(0.322580636, 0, 0.27922079, 0)
+                            Torso_3.BorderSizePixel = 2
+                            Torso_3.BackgroundColor3 = Color3.fromRGB(27, 27, 27)
+                            Torso_3.TextColor3 = Color3.fromRGB(0, 0, 0)
+                            Torso_3.Text = ""
+                            Torso_3.TextSize = 14
+                            Torso_3.FontFace = Font.new("rbxasset://fonts/families/SourceSansPro.json", Enum.FontWeight.Regular, Enum.FontStyle.Normal)
+                            
+                            HumanoidRootPart_2.Name = "HumanoidRootPart"
+                            HumanoidRootPart_2.Parent = R6
+                            HumanoidRootPart_2.Size = UDim2.new(0, 31, 0, 30)
+                            HumanoidRootPart_2.BorderColor3 = Color3.fromRGB(36, 36, 36)
+                            HumanoidRootPart_2.Position = UDim2.new(0.42396313, 0, 0.373376638, 0)
+                            HumanoidRootPart_2.BorderSizePixel = 2
+                            HumanoidRootPart_2.BackgroundColor3 = Color3.fromRGB(27, 27, 27)
+                            HumanoidRootPart_2.TextColor3 = Color3.fromRGB(0, 0, 0)
+                            HumanoidRootPart_2.Text = ""
+                            HumanoidRootPart_2.TextSize = 14
+                            HumanoidRootPart_2.FontFace = Font.new("rbxasset://fonts/families/SourceSansPro.json", Enum.FontWeight.Regular, Enum.FontStyle.Normal)
+                        
+                            local function R15_function()
+                                for _, bodypart in pairs(R15:GetChildren()) do
+                                    bodypart.AutoButtonColor = false
+                        
+                                    local name = bodypart.Name
+                                    --if string.find(name, "frame") then continue end
+                        
+                                    local self_conn = nil
+                                    local function ButtonClick()
+                                        tweenService:Create(bodypart, TweenInfo.new(0.2), { BackgroundColor3 = theme.accent }):Play()
+                                        BoneSelector["FValues"][name].Selected = true
+                        
+                                        if not self_conn then
+                                            self_conn = theme_event.Event:Connect(function ()
+                                                if BoneSelector["FValues"][name].Selected then
+                                                    bodypart.BackgroundColor3 = theme.accent
+                                                end
+                                            end)
+                                        end
+                                    end
+                        
+                                    local function ButtonUnClick()
+                                        tweenService:Create(bodypart, TweenInfo.new(0.2), { BackgroundColor3 = Color3FromRGB(27, 27, 27) }):Play()
+                                        BoneSelector["FValues"][name].Selected = false
+                        
+                                        if self_conn then
+                                            self_conn:Disconnect(); self_conn = nil
+                                        end
+                                    end
+                        
+                                    bodypart.MouseButton1Click:Connect(function ()
+                                        BoneSelectorOptions:Set(name)
+                                    end)
+                        
+                                    BoneSelector["FValues"][name] = {
+                                        Click = ButtonClick,
+                                        UnClick = ButtonUnClick,
+                                        Selected = false,
+                                    }
+                                end
+                            end
+                        
+                            local function R6_FUNCTION()
+                                for _, bodypart in pairs(R6:GetChildren()) do
+                                    local name = bodypart.Name
+                        
+                                    local self_conn = nil
+                                    local function ButtonClick()
+                                        bodypart.BackgroundColor3 = theme.accent
+                                        BoneSelector["FValues"][name].Selected = true
+                        
+                                        if not self_conn then
+                                            self_conn = theme_event.Event:Connect(function ()
+                                                if BoneSelector["FValues"][name].Selected then
+                                                    bodypart.BackgroundColor3 = theme.accent
+                                                end
+                                            end)
+                                        end
+                                    end
+                        
+                                    local function ButtonUnClick()
+                                        bodypart.BackgroundColor3 = Color3FromRGB(27, 27, 27)
+                                        BoneSelector["FValues"][name].Selected = false
+                        
+                                        if self_conn then
+                                            self_conn:Disconnect(); self_conn = nil
+                                        end
+                                    end
+                        
+                                    bodypart.MouseButton1Click:Connect(function ()
+                                        BoneSelectorOptions:Set(name)
+                                    end)
+                        
+                                    BoneSelector["FValues"][name] = {
+                                        Click = ButtonClick,
+                                        UnClick = ButtonUnClick,
+                                        Selected = false,
+                                    }
+                        
+                        
+                                end
+                            end
+                        
+                            R15_function()
+                        
+                            function BoneSelectorOptions:Update()
+                                for _, v in pairs(BoneSelector.FValues) do
+                                    if BoneSelector.FValue == _ then
+                                        v.Click()
+                                    else
+                                        v.UnClick()
+                                    end
+                                end
+                        
+                                return BoneSelector
+                            end
+                        
+                            function BoneSelectorOptions:Set(value)
+                                if BoneSelectorOptions.Multi then
+                                    if type(value) == "table" then
+                                        BoneSelectorOptions:Refresh()
+                            
+                                        for _,v in pairs(value) do
+                                            if not table.find(BoneSelector.FValue, _) then
+                                                BoneSelectorOptions:Set(v)
+                                            end
+                                        end
+                            
+                                        local RemovedButtons = {}
+                            
+                                        for _,v in pairs(BoneSelector.FValue) do
+                                            if not table.find(value, _) then
+                                                RemovedButtons[#RemovedButtons + 1] = v
+                                            end
+                                        end
+                            
+                                        pcall(BoneSelectorOptions.Callback, BoneSelector.FValue)
+                                        UserInterface.Flags[BoneSelectorOptions.Flag] = BoneSelector.FValue
+                                        UserInterface.Flags[BoneSelectorOptions.Flag .. "f"] = { [1] = function(value)  end, [2] = function(value) BoneSelectorOptions:Set(value) end }
+                            
+                                        return
+                                    end
+                            
+                                    local Index = table.find(BoneSelector.FValue, value)
+                            
+                                    if Index then
+                                        table.remove(BoneSelector.FValue, Index)
+                            
+                                        BoneSelector.FValues[value].UnClick()
+                            
+                                        pcall(BoneSelectorOptions.Callback, BoneSelector.FValue)
+                                        UserInterface.Flags[BoneSelectorOptions.Flag] = BoneSelector.FValue
+                                        UserInterface.Flags[BoneSelectorOptions.Flag .. "f"] = { [1] = function() BoneSelectorOptions:Refresh() end, [2] = function(value) BoneSelectorOptions:Set(value) end }
+                                    else
+                                        BoneSelector.FValue[#BoneSelector.FValue + 1] = value
+                            
+                                        BoneSelector.FValues[value].Click()
+                            
+                                        pcall(BoneSelectorOptions.Callback, BoneSelector.FValue)
+                                        UserInterface.Flags[BoneSelectorOptions.Flag] = BoneSelector.FValue
+                                        UserInterface.Flags[BoneSelectorOptions.Flag .. "f"] = { [1] = function() BoneSelectorOptions:Refresh() end, [2] = function(value) BoneSelectorOptions:Set(value) end }
+                                    end
+                                else
+                                    BoneSelector.FValue = value
+                        
+                                    for _, v in pairs(BoneSelector.FValues) do
+                                        v.UnClick()
+                                    end
+                                    BoneSelector["FValues"][BoneSelector.FValue].Click()
+                        
+                                    pcall(BoneSelectorOptions.Callback, BoneSelector.FValue)
+                                    UserInterface.Flags[BoneSelectorOptions.Flag] = BoneSelector.FValue
+                                    UserInterface.Flags[BoneSelectorOptions.Flag .. "f"] = { [1] = function() BoneSelectorOptions:Refresh() end, [2] = function(value) BoneSelectorOptions:Set(value) end }
+                                end 
+                            end
+                        
+                            function BoneSelectorOptions:GetValues()
+                                return BoneSelector.FValue
+                            end
+                        
+                            function BoneSelectorOptions:Refresh()
+                                for i, v in next, BoneSelector.FValues do
+                                    if v.UnClick then
+                                        v.UnClick()
+                                    end
+                                end
+                            end
+                        
+                            function BoneSelectorOptions:SetMulti(bool)
+                                if BoneSelectorOptions.Multi == bool then return end
+                                self:Refresh()
+                                BoneSelectorOptions.Multi = bool
+                                BoneSelector.FValue = bool and {} or ""
+                            end
+                        
+                            UserInterface.ConfigFlags[BoneSelectorOptions.Flag] = function(state) BoneSelectorOptions:Set(state) end
+                            increaseYSize(308)
+                            return BoneSelectorOptions
+                        end
+                    end
                     do -- src/Lua/Interface/Components/Button.lua
                         function Options:Button(Configuration)
                             local ButtonOptions = {
@@ -2043,7 +2706,7 @@ local Library = (function()
                             DragCorner.Name = "DragCorner"
                             DragCorner.Parent = SliderDrag
                         
-                            local X = GetTextBoundary(SliderOptions.Title, Enum.Font.SourceSans, 14)
+                            local X = UIModule:GetTextBoundary(SliderOptions.Title, Enum.Font.SourceSans, 14)
                             SliderName.Name = "SliderName"
                             SliderName.Parent = Slider
                             SliderName.BackgroundColor3 = Color3FromRGB(255, 255, 255)
@@ -2407,7 +3070,7 @@ local Library = (function()
                 inputService.InputBegan:Connect(function(input, gameproc)
                     if gameproc then return end
                 
-                    if input.KeyCode == Enum.KeyCode.RightShift then
+                    if input.KeyCode == UserInterface.MenuKeybind then
                         UI["2"].Visible = not UI["2"].Visible
                     end
                 end)
@@ -2574,60 +3237,60 @@ local Library = (function()
                 end
             end
             do -- src/Lua/Interface/Others/Watermark.lua
-                function UserInterface:Watermark(text)
-                    -- add more customization to this shit please.
-                
-                    --[[
-                        Adding Soon : 
-                            Watermark Text Triggers
-                    ]]
-                
+                function UserInterface:GamesenseWatermark()
                     local Watermark = InstanceNew("Frame")
-                    local WatermarkCorner = InstanceNew("UICorner")
+                    local WatermarkLine = InstanceNew("Frame")
                     local WatermarkTitle = InstanceNew("TextLabel")
+                    local WatermarkStroke = InstanceNew("UIStroke")
                 
-                    local TextBoundX = GetTextBoundary("your watermark text", Enum.Font.Code, 13)
-                    Watermark.Name = "Watermark"
+                    Watermark.Name = "GamesenseWatermark"
                     Watermark.Parent = UI["1"]
-                    Watermark.BackgroundColor3 = Color3FromRGB(23, 21, 21)
+                    Watermark.BackgroundColor3 = Color3FromRGB(15, 15, 15) -- Very dark grey
+                    Watermark.BackgroundTransparency = 0.1
                     Watermark.BorderColor3 = Color3FromRGB(0, 0, 0)
                     Watermark.BorderSizePixel = 0
                     Watermark.Position = UDim2New(0, 10, 0, 10)
-                    Watermark.Size = UDim2New(0, TextBoundX + 10, 0, 20)
+                    Watermark.Size = UDim2New(0, 100, 0, 20)
+                    
+                    WatermarkStroke.Parent = Watermark
+                    WatermarkStroke.Color = Color3FromRGB(35, 35, 35)
+                    WatermarkStroke.Thickness = 1
+                    WatermarkStroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
                 
-                    WatermarkCorner.CornerRadius = UDim.new(0, 4)
-                    WatermarkCorner.Name = "WatermarkCorner"
-                    WatermarkCorner.Parent = Watermark
+                    WatermarkLine.Name = "AccentLine"
+                    WatermarkLine.Parent = Watermark
+                    WatermarkLine.BackgroundColor3 = theme.accent
+                    WatermarkLine.BorderSizePixel = 0
+                    WatermarkLine.Size = UDim2New(0, 2, 1, 0)
+                    WatermarkLine.Position = UDim2New(0, 0, 0, 0)
+                    
+                    theme_event.Event:Connect(function()
+                        WatermarkLine.BackgroundColor3 = theme.accent
+                    end)
                 
                     WatermarkTitle.Name = "WatermarkTitle"
                     WatermarkTitle.Parent = Watermark
                     WatermarkTitle.BackgroundColor3 = Color3FromRGB(255, 255, 255)
                     WatermarkTitle.BackgroundTransparency = 1.000
-                    WatermarkTitle.BorderColor3 = Color3FromRGB(0, 0, 0)
-                    WatermarkTitle.BorderSizePixel = 0
-                    WatermarkTitle.Size = UDim2New(1, 0, 1, 0)
-                    WatermarkTitle.Font = Enum.Font.Code
-                    WatermarkTitle.Text = text
+                    WatermarkTitle.Position = UDim2New(0, 8, 0, 0)
+                    WatermarkTitle.Size = UDim2New(1, -16, 1, 0)
+                    WatermarkTitle.Font = Enum.Font.RobotoMono
+                    WatermarkTitle.Text = "gamesense"
                     WatermarkTitle.TextColor3 = Color3FromRGB(255, 255, 255)
                     WatermarkTitle.TextSize = 13.000
-                    WatermarkTitle.RichText = true
+                    WatermarkTitle.TextXAlignment = Enum.TextXAlignment.Left
                 
                     local WatermarkOptions = {}
                 
-                    function WatermarkOptions:ChangeText(newtext)
+                    function WatermarkOptions:SetText(newtext)
                         if type(newtext) ~= "string" then return end
-                        WatermarkTitle.Text = tostring(newtext)
-                
-                        local TBX = GetTextBoundary(newtext, Enum.Font.Code, 13)
-                        Watermark.Size = UDim2New(0, TBX + 10, 0, 20)
+                        WatermarkTitle.Text = newtext
+                        local TBX = UIModule:GetTextBoundary(newtext, Enum.Font.RobotoMono, 13)
+                        Watermark.Size = UDim2New(0, TBX + 16, 0, 20)
                     end
                 
                     function WatermarkOptions:SetVisibility(visibility)
                         Watermark.Visible = visibility
-                    end
-                
-                    function WatermarkOptions:SetPosition(v2Pos)
-                        Watermark.Position = UDim2New(0, v2Pos.X, 0, v2Pos.Y)
                     end
                 
                     return WatermarkOptions
@@ -2638,7 +3301,124 @@ local Library = (function()
         return Configuration
     end
     
+
+    function UserInterface:Loader(Config)
+        local LoaderOptions = {
+            Title = Config.Title or "Library",
+            GameName = Config.GameName or "Unknown",
+            Version = Config.Version or "1.0",
+            Image = Config.Image or "rbxassetid://8992230677",
+            Callback = Config.Callback or function() end
+        }
+        
+        if coreguiService:FindFirstChild(LoaderOptions.Title .. "Loader") then
+            coreguiService:FindFirstChild(LoaderOptions.Title .. "Loader"):Destroy()
+        end
+        
+        local LoaderGui = Instance.new("ScreenGui")
+        LoaderGui.Name = LoaderOptions.Title .. "Loader"
+        LoaderGui.Parent = coreguiService
+        
+        local MainFrame = Instance.new("Frame")
+        MainFrame.Size = UDim2.new(0, 300, 0, 150)
+        MainFrame.Position = UDim2.new(0.5, -150, 0.5, -75)
+        MainFrame.BackgroundColor3 = Color3.fromRGB(24, 24, 24)
+        MainFrame.Parent = LoaderGui
+        
+        local UICorner = Instance.new("UICorner")
+        UICorner.Parent = MainFrame
+        
+        local UIStroke = Instance.new("UIStroke")
+        UIStroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+        UIStroke.Thickness = 2
+        UIStroke.Color = Color3.fromRGB(31, 33, 31)
+        UIStroke.Parent = MainFrame
+        
+        local Title = Instance.new("TextLabel")
+        Title.Size = UDim2.new(1, 0, 0, 25)
+        Title.BackgroundTransparency = 1
+        Title.Text = LoaderOptions.Title
+        Title.TextColor3 = Color3.fromRGB(255, 255, 255)
+        Title.Font = Enum.Font.SourceSans
+        Title.TextSize = 16
+        Title.Parent = MainFrame
+        
+        local InfoFrame = Instance.new("Frame")
+        InfoFrame.Size = UDim2.new(1, -20, 0, 70)
+        InfoFrame.Position = UDim2.new(0, 10, 0, 30)
+        InfoFrame.BackgroundColor3 = Color3.fromRGB(17, 17, 17)
+        InfoFrame.Parent = MainFrame
+        
+        local InfoCorner = Instance.new("UICorner")
+        InfoCorner.Parent = InfoFrame
+        
+        local InfoStroke = Instance.new("UIStroke")
+        InfoStroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+        InfoStroke.Color = Color3.fromRGB(29, 29, 29)
+        InfoStroke.Parent = InfoFrame
+        
+        local Image = Instance.new("ImageLabel")
+        Image.Size = UDim2.new(0, 60, 0, 60)
+        Image.Position = UDim2.new(0, 5, 0, 5)
+        Image.Image = LoaderOptions.Image
+        Image.BackgroundTransparency = 1
+        Image.Parent = InfoFrame
+        
+        local InfoText = Instance.new("TextLabel")
+        InfoText.Size = UDim2.new(1, -75, 1, 0)
+        InfoText.Position = UDim2.new(0, 70, 0, 0)
+        InfoText.BackgroundTransparency = 1
+        InfoText.Text = "Welcome User\nLoaded: " .. LoaderOptions.GameName .. "\nVersion: " .. LoaderOptions.Version
+        InfoText.TextColor3 = Color3.fromRGB(255, 255, 255)
+        InfoText.TextXAlignment = Enum.TextXAlignment.Left
+        InfoText.Font = Enum.Font.SourceSans
+        InfoText.TextSize = 14
+        InfoText.Parent = InfoFrame
+        
+        local LoadBtn = Instance.new("TextButton")
+        LoadBtn.Size = UDim2.new(0.45, 0, 0, 25)
+        LoadBtn.Position = UDim2.new(0, 10, 1, -35)
+        LoadBtn.BackgroundColor3 = Color3.fromRGB(17, 17, 17)
+        LoadBtn.Text = "Load"
+        LoadBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+        LoadBtn.Font = Enum.Font.SourceSans
+        LoadBtn.TextSize = 14
+        LoadBtn.Parent = MainFrame
+        
+        local LoadCorner = Instance.new("UICorner")
+        LoadCorner.Parent = LoadBtn
+        local LoadStroke = Instance.new("UIStroke")
+        LoadStroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+        LoadStroke.Color = Color3.fromRGB(29, 29, 29)
+        LoadStroke.Parent = LoadBtn
+        
+        local ExitBtn = Instance.new("TextButton")
+        ExitBtn.Size = UDim2.new(0.45, 0, 0, 25)
+        ExitBtn.Position = UDim2.new(0.55, -10, 1, -35)
+        ExitBtn.BackgroundColor3 = Color3.fromRGB(17, 17, 17)
+        ExitBtn.Text = "Exit"
+        ExitBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+        ExitBtn.Font = Enum.Font.SourceSans
+        ExitBtn.TextSize = 14
+        ExitBtn.Parent = MainFrame
+        
+        local ExitCorner = Instance.new("UICorner")
+        ExitCorner.Parent = ExitBtn
+        local ExitStroke = Instance.new("UIStroke")
+        ExitStroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+        ExitStroke.Color = Color3.fromRGB(29, 29, 29)
+        ExitStroke.Parent = ExitBtn
+        
+        LoadBtn.MouseButton1Click:Connect(function()
+            LoaderGui:Destroy()
+            LoaderOptions.Callback()
+        end)
+        
+        ExitBtn.MouseButton1Click:Connect(function()
+            LoaderGui:Destroy()
+        end)
+    end
     return UserInterface
 end)()
 
-return Library
+return UserInterface
